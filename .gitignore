@@ -1,3 +1,6 @@
 .env
 vars.sh
 .DS_Store
+build/
+/logs
+stackql_mcp_server_*.log

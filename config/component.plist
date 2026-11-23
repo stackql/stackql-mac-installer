@@ -6,17 +6,13 @@
     <key>BundleHasStrictIdentifier</key>
     <true/>
     <key>BundleIsRelocatable</key>
-    <true/>
+    <false/>
     <key>BundleIsVersionChecked</key>
     <true/>
     <key>BundleOverwriteAction</key>
     <string>upgrade</string>
     <key>RootRelativeBundlePath</key>
-    <string>Applications/Name.app</string>
-    <key>BundlePostInstallScriptPath</key>
-    <string>Applications/Name.app</string>
-    <key>BundlePreInstallScriptPath</key>
-    <string>Applications/Name.app</string>	
+    <string>StackQL Workbench.app</string>
   </dict>
 </array>
 </plist>
