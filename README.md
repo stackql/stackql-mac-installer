@@ -45,17 +45,18 @@ bash create-installer.sh 669 v0.1.0
 
 The script will:
 
-1. Check that the `stackql/stackql-workbench` release (`v0.1.0` above) holds `stackql-workbench_darwin_multiarch.app.tar.gz` and its `.sha256`
-2. Unlock the login keychain and store the notarization credentials as the `stackql` notarytool profile
-3. Look up the `Build` workflow run for the build number and download the `stackql_darwin_amd64` and `stackql_darwin_arm64` artifacts to `downloads/` (gitignored)
-4. Extract both binaries, combine them into a universal binary with `lipo` and read the version from `stackql --version`
-5. Look up the GitHub release for the version, if it does not exist the script stops with `Release x.x.x does not exist, please create it first`
-6. Check whether `stackql_darwin_multiarch.pkg` and its `.sha256` sidecar are already assets of that release, and read the SHA-256 digest GitHub recorded for the package
-7. Download `stackql-workbench_darwin_multiarch.app.tar.gz` and its `.sha256` from `https://github.com/stackql/stackql-workbench/releases/download/<workbench release>/`, check it with `shasum -a 256 -c` and unpack it with `tar -xzf`. The script stops if the app is not `io.stackql.workbench`, its `CFBundleShortVersionString` is not the release version, it is not universal, or it holds code other than its main executable
-8. Sign the `stackql` binary. Replace the ad hoc signature of the app with the Developer ID Application one (hardened runtime, timestamp), verify it with `codesign --verify --deep --strict`, notarize the app and staple its ticket
-9. Build the two component packages with `pkgbuild`, each from a folder under `build/` (gitignored) that holds only what is installed, and check the payload of each one with `pkgutil --payload-files`
-10. Combine them into one product archive with `productbuild`, signed with the Developer ID Installer identity, then notarize it and staple the ticket
-11. Compute `stackql_darwin_multiarch.pkg.sha256` (sha256sum format) from the stapled package, upload the package and the sidecar to the release and verify the digest GitHub recorded for the attached package, or, if the package already exists, leave it in `dist/package/` for a manual update and upload the sidecar only if the attached package is byte-identical to the local one
+1. Start from a clean slate: remove `build/` and empty `bin/`, `downloads/`, `dist/archive/`, `dist/package/` and `dist/product/`, keeping only the `.gitignore` in each. Everything else in these folders is deleted, whatever it is called, so copy a package you want to keep out of `dist/package/` before the next run. The script stops if a folder cannot be emptied
+2. Check that the `stackql/stackql-workbench` release (`v0.1.0` above) holds `stackql-workbench_darwin_multiarch.app.tar.gz` and its `.sha256`
+3. Unlock the login keychain and store the notarization credentials as the `stackql` notarytool profile
+4. Look up the `Build` workflow run for the build number and download the `stackql_darwin_amd64` and `stackql_darwin_arm64` artifacts to `downloads/` (gitignored)
+5. Extract both binaries, combine them into a universal binary with `lipo` and read the version from `stackql --version`
+6. Look up the GitHub release for the version, if it does not exist the script stops with `Release x.x.x does not exist, please create it first`
+7. Check whether `stackql_darwin_multiarch.pkg` and its `.sha256` sidecar are already assets of that release, and read the SHA-256 digest GitHub recorded for the package
+8. Download `stackql-workbench_darwin_multiarch.app.tar.gz` and its `.sha256` from `https://github.com/stackql/stackql-workbench/releases/download/<workbench release>/`, check it with `shasum -a 256 -c` and unpack it with `tar -xzf`. The script stops if the app is not `io.stackql.workbench`, its `CFBundleShortVersionString` is not the release version, it is not universal, or it holds code other than its main executable
+9. Sign the `stackql` binary. Replace the ad hoc signature of the app with the Developer ID Application one (hardened runtime, timestamp), verify it with `codesign --verify --deep --strict`, notarize the app and staple its ticket
+10. Build the two component packages with `pkgbuild`, each from a folder under `build/` (gitignored) that holds only what is installed, and check the payload of each one with `pkgutil --payload-files`
+11. Combine them into one product archive with `productbuild`, signed with the Developer ID Installer identity, then notarize it and staple the ticket
+12. Compute `stackql_darwin_multiarch.pkg.sha256` (sha256sum format) from the stapled package, upload the package and the sidecar to the release and verify the digest GitHub recorded for the attached package, or, if the package already exists, leave it in `dist/package/` for a manual update and upload the sidecar only if the attached package is byte-identical to the local one
 
 Outputs are written to `dist/package/stackql_darwin_multiarch.pkg`, `dist/package/stackql_darwin_multiarch.pkg.sha256` and `dist/package/stackql_<version>_darwin_multiarch.pkg`.
 

@@ -16,6 +16,10 @@
 #
 # The pkg runs no scripts at install time and writes nothing to a home folder.
 #
+# Every run starts from a clean slate: build/ is removed and bin/, downloads/
+# and the folders under dist/ are emptied before anything is downloaded or
+# built, so nothing from a previous run is carried over.
+#
 # usage:
 #   bash create-installer.sh <build_number> <workbench_release>
 #   eg: bash create-installer.sh 669 v0.1.0
@@ -235,6 +239,22 @@ gatekeeper_check() {
     spctl -a -vv -t "$type" "$item" || die "Gatekeeper does not accept ${item}"
 }
 
+# Empty a working folder of everything a previous run left in it, whatever the
+# files are called. Its .gitignore is kept: it is tracked, so that the folder
+# exists in a clone. Only folders inside the folder of this script are
+# accepted, and the run stops if anything is left in the folder afterwards.
+clean_dir() {
+    local dir="$1"
+    local leftover
+
+    [[ -n "$SCRIPTPATH" && "$dir" == "$SCRIPTPATH"/?* ]] || die "refusing to clean '${dir}', it is not inside ${SCRIPTPATH}"
+    mkdir -p "$dir" || die "could not create ${dir}"
+    find "$dir" -mindepth 1 -maxdepth 1 ! -name .gitignore -exec rm -rf {} +
+    leftover=$(find "$dir" -mindepth 1 -maxdepth 1 ! -name .gitignore)
+    [[ -z "$leftover" ]] || die "could not clean ${dir}, it still holds: ${leftover}"
+    echo "cleaned ${dir}"
+}
+
 # ---------------------------------------------------------------------------
 # arguments
 # ---------------------------------------------------------------------------
@@ -252,6 +272,22 @@ WB_RELEASE_RE='^v?([0-9]+\.[0-9]+\.[0-9]+)$'
 WB_RELEASE_VERSION="${BASH_REMATCH[1]}"
 WB_TAG="v${WB_RELEASE_VERSION}"
 WB_BASE_URL="https://github.com/${WB_REPO}/releases/download/${WB_TAG}"
+
+# ---------------------------------------------------------------------------
+# clean slate: remove everything a previous run left in bin/, downloads/,
+# build/ and dist/
+# ---------------------------------------------------------------------------
+# This is the first thing a run does once its arguments are accepted, so a run
+# that stops early cannot leave the files of an older run to be taken for its
+# own. build/ is removed and the other folders are emptied. The config/ check
+# makes sure this is the installer folder before anything is deleted from it.
+[[ -f "$CONFIG_DIR/Distribution.xml" ]] || die "${CONFIG_DIR}/Distribution.xml not found, ${SCRIPTPATH} is not the installer folder (nothing was cleaned)"
+log_info "cleaning bin/, downloads/, build/ and dist/..."
+rm -rf "${SCRIPTPATH:?}/build" || die "could not remove ${BUILD_DIR}"
+for d in "$BIN_DIR" "$DL_DIR" "$TARGET_DIR/archive" "$TARGET_DIR/package" "$TARGET_DIR/product"; do
+    clean_dir "$d"
+done
+mkdir -p "$CLI_ROOT" "$WB_ROOT" "$COMPONENT_DIR" || die "could not create the folders under ${BUILD_DIR}"
 
 # ---------------------------------------------------------------------------
 # machine specific variables
@@ -291,24 +327,6 @@ xcrun notarytool store-credentials "$NOTARY_PROFILE" \
   --apple-id "$DEV_ACCOUNT" \
   --team-id "$DEV_TEAM" \
   --password "$APPLE_APP_PASSWORD" || die "could not store notarization credentials"
-
-# ---------------------------------------------------------------------------
-# clean bin/, downloads/, build/ and dist/ contents
-# ---------------------------------------------------------------------------
-log_info "cleaning bin/, downloads/, build/ and dist/ contents..."
-rm -rf "${SCRIPTPATH:?}/build"
-mkdir -p "$CLI_ROOT" "$WB_ROOT" "$COMPONENT_DIR"
-mkdir -p "$BIN_DIR" "$DL_DIR" "$TARGET_DIR/package" "$TARGET_DIR/archive"
-rm -f "$BIN_DIR"/stackql
-rm -f "$BIN_DIR"/stackql.gz
-rm -f "$BIN_DIR"/stackql_amd64
-rm -f "$BIN_DIR"/stackql_arm64
-rm -f "$BIN_DIR"/stackql_darwin_arm64.zip
-rm -f "$BIN_DIR"/stackql_darwin_amd64.zip
-rm -f "$DL_DIR"/*.zip
-rm -f "$WB_ARCHIVE" "$WB_SIDECAR"
-rm -f "$TARGET_DIR"/archive/stackql*
-rm -f "$TARGET_DIR"/package/stackql*
 
 # ---------------------------------------------------------------------------
 # step 1-2: locate the build workflow run and download the darwin artifacts
